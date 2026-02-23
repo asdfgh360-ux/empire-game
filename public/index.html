@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>帝国会不会分裂？</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">🏛️</div>
+      <div>
+        <div class="title">帝国会不会分裂？</div>
+        <div class="subtitle">多人联机 · 回合制 · 策略模拟</div>
+      </div>
+    </div>
+    <div class="roomBox">
+      <div class="pill" id="roomPill">房间：—</div>
+      <div class="pill" id="rolePill">身份：—</div>
+      <div class="pill" id="phasePill">阶段：—</div>
+      <div class="pill" id="roundPill">回合：—</div>
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Left -->
+    <div class="panel">
+      <h2>加入房间</h2>
+      <div class="formRow">
+        <label for="nameInput">你的名字</label>
+        <input id="nameInput" placeholder="如：张三" />
+      </div>
+      <div class="formRow">
+        <label for="roomInput">房间号</label>
+        <input id="roomInput" placeholder="如：A123" />
+      </div>
+      <div class="btnRow">
+        <button class="btn primary" id="joinBtn">加入</button>
+        <button class="btn" id="leaveBtn" disabled>退出</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <h2>玩家列表（4–8 人）</h2>
+      <div class="playerList" id="playerList"></div>
+
+      <div class="divider"></div>
+
+      <button class="btn primary" id="startBtn" disabled>开始游戏（中央）</button>
+
+      <div class="divider"></div>
+
+      <div class="hint">
+        <div>✅ 回合自动推进：中央提交 → 地方全部提交 → 自动结算 → 下一回合</div>
+        <div>✅ 第 5 回合自动切换为郡县制（会弹出制度说明）</div>
+        <div>✅ 全程按钮点击操作（非聊天问答）</div>
+      </div>
+    </div>
+
+    <!-- Middle -->
+    <div class="panel wide">
+      <div class="grid2">
+        <div class="card">
+          <div class="cardTitle">
+            <span>当前制度</span>
+            <span class="tag" id="regimeTag">—</span>
+          </div>
+          <div class="cardBody">
+            <div class="big" id="regimeText">—</div>
+            <div class="small">第 5 回合自动切换为郡县制</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="cardTitle">
+            <span>胜负进度</span>
+            <span class="tag" id="rebellionTag">叛乱成功：0</span>
+          </div>
+          <div class="cardBody">
+            <div class="small">
+              教学版固定打满 8 回合后判定胜负。<br/>
+              中央胜利：稳定度 ≥ 5；否则地方胜利（或稳定度 ≤ 0 / 叛乱成功 ≥ 3）。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardTitle">
+          <span>中央（皇帝）面板</span>
+          <span class="tag" id="centralNameTag">—</span>
+        </div>
+        <div class="cardBody">
+          <div class="stats">
+            <div>
+              <div class="statLabel">军力 <span id="cArmyVal">—</span></div>
+              <div class="bar"><div class="barFill" id="cArmyBar"></div></div>
+            </div>
+            <div>
+              <div class="statLabel">国库 <span id="cTreVal">—</span></div>
+              <div class="bar"><div class="barFill" id="cTreBar"></div></div>
+            </div>
+            <div>
+              <div class="statLabel">稳定度 <span id="cStaVal">—</span></div>
+              <div class="bar"><div class="barFill" id="cStaBar"></div></div>
+            </div>
+          </div>
+
+          <div class="actions" id="centralActions">
+            <button class="btn" data-central="tax">加税（国库+3，地方民心-1）</button>
+            <button class="btn" data-central="army">扩军（军力+2，国库-2）</button>
+            <button class="btn" data-central="appease">安抚（地方民心+1，国库-2）</button>
+            <button class="btn" data-central="none">无作为</button>
+          </div>
+
+          <div class="hint" style="margin-top:10px;">
+            <div id="centralWait">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="cardTitle">
+          <span>地方面板</span>
+          <span class="tag" id="localsTag">地方：0 人</span>
+        </div>
+        <div class="cardBody">
+          <div class="localsGrid" id="localsGrid"></div>
+
+          <div class="actions" id="localActions">
+            <div class="actionSet" id="localFeudal">
+              <button class="btn" data-local="obey">执行命令</button>
+              <button class="btn" data-local="draft">自主征兵（军力+2，民心-1）</button>
+              <button class="btn" data-local="ally">秘密联盟（军力+1）</button>
+              <button class="btn danger" data-local="rebel">发起叛乱</button>
+            </div>
+
+            <div class="actionSet" id="localCounty" style="display:none;">
+              <button class="btn" data-local="work">努力执行（民心+1）</button>
+              <button class="btn danger" data-local="slack">消极怠工（稳定度-1）</button>
+            </div>
+          </div>
+
+          <div class="hint" style="margin-top:10px;">
+            <div id="localWait">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right -->
+    <div class="panel">
+      <h2>结算事件</h2>
+      <div class="events" id="eventsBox"></div>
+
+      <div class="divider"></div>
+
+      <div class="hint">
+        <div><b>提示</b></div>
+        <div>中央阶段：只有皇帝可点按钮。</div>
+        <div>地方阶段：只有地方可点按钮。</div>
+        <div>所有人提交后自动结算并进入下一回合。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 制度切换弹窗 -->
+  <div class="modal hidden" id="switchModal">
+    <div class="modalInner modalScroll">
+      <div class="modalBig" id="switchTitle">帝国制度变更：郡县制</div>
+      <div class="modalSmall" style="margin-top:8px;" id="switchSub">第 5 回合开始生效</div>
+      <div class="modalContent" id="switchContent"></div>
+      <div class="modalBtns">
+        <button class="btn primary" id="switchContinueBtn">我知道了，进入郡县制</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 结局复盘弹窗 -->
+  <div class="modal hidden" id="endModal">
+    <div class="modalInner modalScroll">
+      <div class="modalBig" id="endTitle">本局结局：—</div>
+      <div class="modalSmall" style="margin-top:8px;" id="endReason">—</div>
+      <div class="modalContent" id="endContent"></div>
+      <div class="modalBtns">
+        <button class="btn" id="endCloseBtn">关闭</button>
+        <button class="btn primary" id="endRestartBtn">再来一局（中央）</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast">提示</div>
+
+  <script src="./client.js"></script>
+</body>
+</html>
